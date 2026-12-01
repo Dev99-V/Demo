@@ -56,6 +56,7 @@
         .rounded-full { border-radius: 9999px; }
         .overflow-hidden { overflow: hidden; }
         .overflow-x-auto { overflow-x: auto; }
+        .overflow-y-auto { overflow-y: auto; }
         .border-t-4 { border-top-width: 4px; border-top-style: solid; }
         .border-indigo-500 { border-color: #6366f1; }
         .border-cyan-500 { border-color: #06b6d4; }
@@ -138,8 +139,36 @@
         }
         table { border-collapse: collapse; width: 100%; }
         tbody tr { border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.4); border-radius: 3px; }
+        .data-scroll-box {
+            max-height: 18rem;
+            overflow-y: auto;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            touch-action: pan-x pan-y;
+            position: relative;
+            border-radius: 0.75rem;
+        }
+        .data-scroll-box thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #090e1f;
+            box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+        .custom-scrollbar::-webkit-scrollbar,
+        .data-scroll-box::-webkit-scrollbar { width: 12px; height: 12px; }
+        .custom-scrollbar::-webkit-scrollbar-track,
+        .data-scroll-box::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.9); border-radius: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb,
+        .data-scroll-box::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.72);
+            border-radius: 8px;
+            border: 2px solid rgba(15, 23, 42, 0.9);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+        .data-scroll-box::-webkit-scrollbar-thumb:hover,
+        .data-scroll-box::-webkit-scrollbar-thumb:active { background: #818cf8; }
         .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
         .dot-online { background-color: #10b981; box-shadow: 0 0 8px #10b981; }
         .dot-offline { background-color: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
@@ -212,16 +241,21 @@
         <!-- Input Area -->
         <div class="p-6" style="padding-top: 0;">
             <!-- User & Vị trí -->
-            <div class="flex items-center justify-between gap-4 rounded-2xl p-4 mb-4" style="border: 1px solid rgba(6, 182, 212, 0.3); background: rgba(6, 182, 212, 0.1);">
+            <div class="flex items-center justify-between gap-2 rounded-2xl p-4 mb-4" style="border: 1px solid rgba(6, 182, 212, 0.3); background: rgba(6, 182, 212, 0.1);">
                 <div class="min-w-0">
                     <p class="text-[9px] font-bold uppercase tracking-widest text-slate-400">
                         User: <span id="activeUser" class="text-indigo-400"></span> • Vị trí
                     </p>
                     <p id="activeLocation" class="truncate font-cyber text-lg font-bold text-cyan-400"></p>
                 </div>
-                <button id="btnChangeLocation" class="shrink-0 rounded-xl bg-cyan-600 px-4 py-3 text-xs font-bold text-white">
-                    ĐỔI VỊ TRÍ
-                </button>
+                <div class="flex gap-2 shrink-0">
+                    <button id="btnChangeUser" class="rounded-xl bg-slate-800 px-3 py-3 text-[10px] font-bold text-indigo-400" style="border: 1px solid rgba(99, 102, 241, 0.35);">
+                        ĐỔI USER
+                    </button>
+                    <button id="btnChangeLocation" class="rounded-xl bg-cyan-600 px-4 py-3 text-xs font-bold text-white">
+                        ĐỔI VỊ TRÍ
+                    </button>
+                </div>
             </div>
 
             <!-- Ô quét -->
@@ -257,7 +291,7 @@
                     <span id="count" class="text-indigo-400 text-[10px] px-3 py-1 rounded-full font-bold" style="background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(99, 102, 241, 0.3);">0 ITEMS</span>
                 </div>
             </div>
-            <div class="overflow-x-auto max-h-72 custom-scrollbar">
+            <div id="dataScrollBox" class="data-scroll-box custom-scrollbar" tabindex="0">
                 <table class="w-full text-left text-xs font-mono">
                     <thead class="text-slate-500" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
                         <tr>
@@ -313,17 +347,15 @@
         'use strict';
 
         // =========================================================================
-        // SUPABASE CONFIG — ĐÃ CÀI SẴN, KHÔNG CẦN NHẬP LẠI
+        // SUPABASE CONFIG — ĐÃ CÀI SẴN, DÙNG CHUNG BẢNG pda_scans VỚI center.html
         // =========================================================================
         const DEFAULT_SUPABASE_CONFIG = {
-            url: 'https://iipioojuoucyhipvyscq.supabase.co',
-            // service_role key (bypass RLS, dùng cho PDA nội bộ) — key này đã test HTTP 200
-            anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlpcGlvb2p1b3VjeWhpcHZ5c2NxIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MzMxMzc4NiwiZXhwIjoyMTA4ODg5Nzg2fQ.3pMRmZ_n_LerAwJQJ4XvYs2BWrUHDz4ITcd0YqXXMzs',
-            // Alternative anon key (đã test hợp lệ, HTTP 404 do chưa có bảng):
-            // 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlpcGlvb2p1b3VjeWhpcHZ5c2NxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzMTM3ODYsImV4cCI6MjEwODg4OTc4Nn0.M0Yz9Tecp66CNkkSfUOYP1cbXrtd9IyeCo-MxpzKiz0'
+            url: 'https://pobabdgyukyufzzxbvsn.supabase.co',
+            anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBvYmFiZGd5dWt5dWZ6enhidnNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0OTc0ODAsImV4cCI6MjEwNDA3MzQ4MH0.DLXfEt3VueW6RAOKj91oyWjzKttI1Efc2drPdPpavfY',
             tableName: 'pda_scans'
         };
-        const CONFIG_STORAGE_KEY = 'pda_supabase_config_v1';
+        const CONFIG_STORAGE_KEY = 'pda_supabase_config_v2';
+        const SESSION_STORAGE_KEY = 'pda_operator_session_v1';
 
         const SYNC_BATCH_SIZE = 200;   // Số bản ghi tối đa mỗi request POST
         const DB_NAME = 'pda_tag_database';
@@ -352,6 +384,7 @@
         const locationInput = document.getElementById('locationInput');
         const btnSetLocation = document.getElementById('btnSetLocation');
         const btnChangeLocation = document.getElementById('btnChangeLocation');
+        const btnChangeUser = document.getElementById('btnChangeUser');
         const activeLocation = document.getElementById('activeLocation');
         const activeUser = document.getElementById('activeUser');
         const networkDot = document.getElementById('networkDot');
@@ -368,20 +401,32 @@
         // =========================================================================
         // SUPABASE CONFIG HELPERS
         // =========================================================================
+        function normalizeSupabaseUrl(u) {
+            return String(u || '')
+                .trim()
+                .replace(/\/+$/, '')
+                .replace(/\/rest\/v1$/i, '');
+        }
+
         function getSupabaseConfig() {
             try {
+                localStorage.removeItem('pda_supabase_config_v1');
                 const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
                 if (raw) {
                     const p = JSON.parse(raw);
-                    return {
-                        url: (p.url || DEFAULT_SUPABASE_CONFIG.url).trim().replace(/\/+$/, ''),
-                        anonKey: (p.anonKey || DEFAULT_SUPABASE_CONFIG.anonKey).trim(),
-                        tableName: (p.tableName || DEFAULT_SUPABASE_CONFIG.tableName).trim() || 'pda_scans'
-                    };
+                    if (p && p.url && String(p.url).indexOf('iipioojuoucyhipvyscq') !== -1) {
+                        localStorage.removeItem(CONFIG_STORAGE_KEY);
+                    } else if (p) {
+                        return {
+                            url: normalizeSupabaseUrl(p.url || DEFAULT_SUPABASE_CONFIG.url) || DEFAULT_SUPABASE_CONFIG.url,
+                            anonKey: (p.anonKey || DEFAULT_SUPABASE_CONFIG.anonKey).trim(),
+                            tableName: (p.tableName || DEFAULT_SUPABASE_CONFIG.tableName).trim() || 'pda_scans'
+                        };
+                    }
                 }
             } catch (_) {}
             return {
-                url: DEFAULT_SUPABASE_CONFIG.url,
+                url: normalizeSupabaseUrl(DEFAULT_SUPABASE_CONFIG.url),
                 anonKey: DEFAULT_SUPABASE_CONFIG.anonKey,
                 tableName: DEFAULT_SUPABASE_CONFIG.tableName
             };
@@ -389,7 +434,7 @@
 
         function saveSupabaseConfig(url, anonKey, tableName) {
             const config = {
-                url: url.trim().replace(/\/+$/, ''),
+                url: normalizeSupabaseUrl(url) || DEFAULT_SUPABASE_CONFIG.url,
                 anonKey: anonKey.trim(),
                 tableName: tableName.trim() || 'pda_scans'
             };
@@ -532,7 +577,7 @@
         function addTag(tag, user, scannedAt, location) {
             return new Promise(function (resolve, reject) {
                 const tx = db.transaction(STORE_NAME, 'readwrite');
-                const record = { tag: tag, user: user, scannedAt: scannedAt, location: location, synced: false, syncedAt: null };
+                const record = { tag: tag, user: user, scannedAt: scannedAt, location: location, synced: false, syncedAt: null, remoteId: null };
                 const req = tx.objectStore(STORE_NAME).add(record);
                 req.onsuccess = function () {
                     record.id = req.result;
@@ -590,16 +635,19 @@
 
         barcodeInput.addEventListener('keydown', function (e) {
             if (e.key !== 'Enter') return;
+            e.preventDefault();
             const val = barcodeInput.value.trim();
             if (!val) return;
+            // Xóa ô input ngay lập tức để bắn liên thanh không bị dính mã tiếp theo
+            barcodeInput.value = '';
 
             addTag(val, currentUser, formatNow(), currentLocation)
                 .then(function () {
                     renderTable();
-                    barcodeInput.value = '';
                 })
                 .catch(function (err) {
                     console.error('Không thể lưu Tag ID:', err);
+                    if (!barcodeInput.value) barcodeInput.value = val;
                     alert('Không thể lưu Tag ID. Vui lòng thử lại!');
                 });
         });
@@ -610,12 +658,13 @@
             const newTag = prompt('Sửa Tag ID:', item.tag);
             if (newTag === null) return;
             const trimmed = newTag.trim();
-            if (!trimmed) return;
+            if (!trimmed || trimmed === item.tag) return;
 
             const updated = Object.assign({}, item, { tag: trimmed, synced: false, syncedAt: null });
             updateTag(updated)
                 .then(function () {
-                    scannedData[index] = updated;
+                    const pos = scannedData.indexOf(item);
+                    if (pos !== -1) scannedData[pos] = updated;
                     renderTable();
                 })
                 .catch(function (err) {
@@ -624,39 +673,74 @@
                 });
         }
 
-        function deleteItem(index) {
+        async function deleteItem(index) {
             const item = scannedData[index];
             if (!item) return;
-            if (!confirm('Xóa bản ghi này?')) return;
 
-            removeTag(item.id)
-                .then(function () {
-                    scannedData.splice(index, 1);
-                    renderTable();
-                })
-                .catch(function (err) {
-                    console.error('Không thể xóa Tag ID:', err);
-                    alert('Không thể xóa Tag ID!');
-                });
+            if (item.remoteId != null && !navigator.onLine) {
+                if (!confirm('Đang OFFLINE: bản ghi này đã đẩy lên Supabase. Nếu xóa lúc này chỉ xóa trên máy PDA (trên Data Center vẫn còn). Vẫn xóa local?')) return;
+            } else {
+                if (!confirm('Xóa bản ghi này?')) return;
+            }
+
+            try {
+                if (item.remoteId != null && navigator.onLine) {
+                    const config = getSupabaseConfig();
+                    if (config.url && config.anonKey && config.tableName) {
+                        const delUrl = config.url + '/rest/v1/' + encodeURIComponent(config.tableName)
+                            + '?id=eq.' + encodeURIComponent(item.remoteId)
+                            + '&scanned_at=eq.' + encodeURIComponent(item.scannedAt || '');
+                        const res = await fetch(delUrl, {
+                            method: 'DELETE',
+                            headers: {
+                                'apikey': config.anonKey,
+                                'Authorization': 'Bearer ' + config.anonKey
+                            }
+                        });
+                        if (!res.ok) {
+                            throw new Error('Không xóa được trên Supabase (HTTP ' + res.status + ')');
+                        }
+                    }
+                }
+                await removeTag(item.id);
+                const pos = scannedData.indexOf(item);
+                if (pos !== -1) scannedData.splice(pos, 1);
+                renderTable();
+            } catch (err) {
+                console.error('Không thể xóa Tag ID:', err);
+                alert('Không thể xóa Tag ID: ' + (err.message || err));
+            }
         }
 
         // =========================================================================
-        // SYNC LÊN SUPABASE (REST API, BATCH, TỐI ƯU TỐC ĐỘ)
+        // SYNC LÊN SUPABASE (REST API, BATCH + CẬP NHẬT SỬA ĐỔI KHÔNG TRÙNG DÒNG)
         // =========================================================================
+        async function readSupabaseError(response) {
+            let errorDetail = 'HTTP ' + response.status;
+            try {
+                const errJson = await response.json();
+                errorDetail = (errJson.code ? errJson.code + ': ' : '') + (errJson.message || errJson.error || JSON.stringify(errJson));
+            } catch (_) {
+                const errText = await response.text();
+                if (errText) errorDetail = errText;
+            }
+            return errorDetail;
+        }
+
         async function syncToSupabase() {
-            if (isSyncing) return;
+            if (isSyncing) return false;
 
             const unsyncedItems = scannedData.filter(function (item) { return !item.synced; });
             if (unsyncedItems.length === 0) {
                 showSyncStatus('Tất cả dữ liệu đã được đẩy lên Supabase!', 'success');
-                return;
+                return true;
             }
 
             const config = getSupabaseConfig();
             if (!config.url || !config.anonKey || !config.tableName) {
                 openSettingsModal();
                 showSyncStatus('Thiếu cấu hình Supabase!', 'error');
-                return;
+                return false;
             }
 
             isSyncing = true;
@@ -672,9 +756,59 @@
             let syncedCount = 0;
 
             try {
-                // Chia batch
-                for (let start = 0; start < total; start += SYNC_BATCH_SIZE) {
-                    const batch = unsyncedItems.slice(start, start + SYNC_BATCH_SIZE);
+                const toUpdate = [];
+                const toInsert = [];
+                for (let i = 0; i < unsyncedItems.length; i++) {
+                    if (unsyncedItems[i].remoteId != null) toUpdate.push(unsyncedItems[i]);
+                    else toInsert.push(unsyncedItems[i]);
+                }
+
+                // 1) Cập nhật tại chỗ các bản ghi đã có remoteId (khi sửa Tag ID hoặc Reset Sync) → không sinh dòng trùng
+                for (let i = 0; i < toUpdate.length; i++) {
+                    const item = toUpdate[i];
+                    const patchUrl = endpoint
+                        + '?id=eq.' + encodeURIComponent(item.remoteId)
+                        + '&scanned_at=eq.' + encodeURIComponent(item.scannedAt || '')
+                        + '&user_name=eq.' + encodeURIComponent(item.user || '')
+                        + '&select=id';
+                    const patchRes = await fetch(patchUrl, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': config.anonKey,
+                            'Authorization': 'Bearer ' + config.anonKey,
+                            'Prefer': 'return=representation'
+                        },
+                        body: JSON.stringify({
+                            tag_id: String(item.tag),
+                            location: item.location || '',
+                            user_name: item.user || '',
+                            scanned_at: item.scannedAt || ''
+                        })
+                    });
+
+                    if (!patchRes.ok) {
+                        throw new Error(await readSupabaseError(patchRes));
+                    }
+
+                    let patchedRows = [];
+                    try { patchedRows = await patchRes.json(); } catch (_) {}
+                    if (Array.isArray(patchedRows) && patchedRows.length > 0) {
+                        item.synced = true;
+                        item.syncedAt = formatNow();
+                        await updateTag(item);
+                        syncedCount++;
+                        syncBtnText.textContent = 'ĐANG ĐẨY... ' + syncedCount + '/' + total;
+                    } else {
+                        // Bản ghi không còn trên Supabase (đã xóa trên Center hoặc đổi DB) → đẩy mới lại qua POST
+                        item.remoteId = null;
+                        toInsert.push(item);
+                    }
+                }
+
+                // 2) Chia batch POST các bản ghi mới và lưu remoteId trả về
+                for (let start = 0; start < toInsert.length; start += SYNC_BATCH_SIZE) {
+                    const batch = toInsert.slice(start, start + SYNC_BATCH_SIZE);
                     const payload = batch.map(function (item) {
                         return {
                             tag_id: String(item.tag),
@@ -684,34 +818,32 @@
                         };
                     });
 
-                    const response = await fetch(endpoint, {
+                    const response = await fetch(endpoint + '?select=id', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
                             'apikey': config.anonKey,
                             'Authorization': 'Bearer ' + config.anonKey,
-                            'Prefer': 'return=minimal'
+                            'Prefer': 'return=representation'
                         },
                         body: JSON.stringify(payload)
                     });
 
                     if (!response.ok) {
-                        let errorDetail = 'HTTP ' + response.status;
-                        try {
-                            const errJson = await response.json();
-                            errorDetail = errJson.message || errJson.error || JSON.stringify(errJson);
-                        } catch (_) {
-                            const errText = await response.text();
-                            if (errText) errorDetail = errText;
-                        }
-                        throw new Error(errorDetail);
+                        throw new Error(await readSupabaseError(response));
                     }
 
-                    // Đánh dấu đã sync ngay sau mỗi batch thành công
+                    let createdRows = [];
+                    try { createdRows = await response.json(); } catch (_) {}
+
+                    // Đánh dấu đã sync + lưu remoteId ngay sau mỗi batch thành công
                     const syncedTime = formatNow();
                     for (let i = 0; i < batch.length; i++) {
                         batch[i].synced = true;
                         batch[i].syncedAt = syncedTime;
+                        if (Array.isArray(createdRows) && createdRows[i] && createdRows[i].id != null) {
+                            batch[i].remoteId = createdRows[i].id;
+                        }
                     }
                     await bulkUpdateTags(batch);
                     syncedCount += batch.length;
@@ -721,21 +853,22 @@
                 updateNetworkStatus();
                 renderTable();
                 showSyncStatus('Đồng bộ thành công ' + syncedCount + ' bản ghi lên Supabase!', 'success');
+                return true;
             } catch (error) {
-                failedBatch = true;
                 console.error('Lỗi sync Supabase:', error);
                 updateNetworkStatus();
                 renderTable();
                 let msg = 'Lỗi: ' + (error.message || 'Kiểm tra Internet / Supabase') +
                     ' — ' + syncedCount + '/' + total + ' bản ghi đã đẩy. Dữ liệu vẫn an toàn trong IndexedDB.';
                 if (String(error.message || '').indexOf('PGRST205') !== -1) {
-                    msg = 'BẢNG "' + config.tableName + '" CHƯA TỒN TẠI trên Supabase! Chạy SQL sau trong SQL Editor: '
-                        + 'create table public.' + config.tableName
-                        + '(tag_id text, location text, user_name text, scanned_at text, created_at timestamptz default now()); '
+                    msg = 'BẢNG "' + config.tableName + '" CHƯA TỒN TẠI trên Supabase! Hãy chạy file supabase_pda_scans.sql trong SQL Editor: '
+                        + 'create table if not exists public.' + config.tableName
+                        + ' (id bigint generated by default as identity primary key, tag_id text not null, location text not null default \'\', user_name text not null default \'\', scanned_at text not null default \'\', created_at timestamptz not null default now()); '
                         + 'alter table public.' + config.tableName + ' enable row level security; '
-                        + 'create policy p on public.' + config.tableName + ' for all using (true) with check (true);';
+                        + 'create policy "pda_scans_anon_access" on public.' + config.tableName + ' for all to anon, authenticated using (true) with check (true);';
                 }
                 showSyncStatus(msg, 'error');
+                return false;
             } finally {
                 isSyncing = false;
                 btnSyncSupabase.disabled = false;
@@ -743,7 +876,7 @@
                 updateNetworkStatus();
                 renderTable();
                 if (currentUser && currentLocation && !mainApp.classList.contains('hidden')) {
-                    barcodeInput.focus();
+                    focusBarcodeNoScroll();
                 }
             }
         }
@@ -764,18 +897,34 @@
         function closeSettingsModal() {
             settingsModal.classList.add('hidden');
             if (currentUser && currentLocation && !mainApp.classList.contains('hidden')) {
-                barcodeInput.focus();
+                focusBarcodeNoScroll();
             }
         }
 
         btnOpenSettings.addEventListener('click', function (e) { e.stopPropagation(); openSettingsModal(); });
-        document.getElementById('btnOpenCenter').addEventListener('click', function () {
+        document.getElementById('btnOpenCenter').addEventListener('click', async function () {
+            const pending = scannedData.filter(function (d) { return !d.synced; }).length;
+            if (pending > 0) {
+                if (navigator.onLine) {
+                    const ok = await syncToSupabase();
+                    if (!ok && !confirm('Chưa đẩy hết dữ liệu lên Supabase. Vẫn mở Data Center?')) return;
+                } else {
+                    if (!confirm('Đang OFFLINE — còn ' + pending + ' bản ghi local chưa đẩy lên Supabase nên sẽ chưa hiển thị trên Data Center. Vẫn mở Center?')) return;
+                }
+            }
             window.location.href = 'center.html';
         });
         btnCloseSettings.addEventListener('click', closeSettingsModal);
 
-        btnSaveSettings.addEventListener('click', function () {
+        btnSaveSettings.addEventListener('click', async function () {
+            const prev = getSupabaseConfig();
             const saved = saveSupabaseConfig(cfgSupabaseUrl.value, cfgSupabaseKey.value, cfgTableName.value);
+            if (prev.url !== saved.url || prev.tableName !== saved.tableName) {
+                for (let i = 0; i < scannedData.length; i++) {
+                    scannedData[i].remoteId = null;
+                }
+                try { await bulkUpdateTags(scannedData); } catch (_) {}
+            }
             closeSettingsModal();
             showSyncStatus('Đã lưu cấu hình (Bảng: ' + saved.tableName + ')', 'success');
         });
@@ -798,8 +947,43 @@
         });
 
         // =========================================================================
-        // LOGIN & LOCATION (GIỮ NGUYÊN LOGIC)
+        // LOGIN & LOCATION (CÓ LƯU PHIÊN TRONG TAB KHI CHUYỂN QUA LẠI CENTER)
         // =========================================================================
+        function saveSession() {
+            try {
+                sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+                    user: currentUser,
+                    location: currentLocation
+                }));
+            } catch (_) {}
+        }
+
+        function restoreSession() {
+            try {
+                const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+                if (!raw) return false;
+                const s = JSON.parse(raw);
+                if (s && s.user) {
+                    currentUser = String(s.user).trim();
+                    activeUser.textContent = currentUser;
+                    if (s.location) {
+                        currentLocation = String(s.location).trim();
+                        activeLocation.textContent = currentLocation;
+                        loginScreen.classList.add('hidden');
+                        locationScreen.classList.add('hidden');
+                        mainApp.classList.remove('hidden');
+                        barcodeInput.focus();
+                        return true;
+                    }
+                    loginScreen.classList.add('hidden');
+                    locationScreen.classList.remove('hidden');
+                    locationInput.focus();
+                    return true;
+                }
+            } catch (_) {}
+            return false;
+        }
+
         function login() {
             const userName = userNameInput.value.trim();
             if (!userName) {
@@ -809,9 +993,16 @@
             }
             currentUser = userName;
             activeUser.textContent = currentUser;
+            saveSession();
             loginScreen.classList.add('hidden');
-            locationScreen.classList.remove('hidden');
-            locationInput.focus();
+            if (currentLocation) {
+                activeLocation.textContent = currentLocation;
+                mainApp.classList.remove('hidden');
+                barcodeInput.focus();
+            } else {
+                locationScreen.classList.remove('hidden');
+                locationInput.focus();
+            }
         }
 
         function setLocation() {
@@ -824,6 +1015,7 @@
             currentLocation = location;
             activeLocation.textContent = currentLocation;
             locationInput.value = '';
+            saveSession();
             locationScreen.classList.add('hidden');
             mainApp.classList.remove('hidden');
             barcodeInput.focus();
@@ -836,17 +1028,53 @@
             locationInput.select();
         }
 
+        function changeUser() {
+            mainApp.classList.add('hidden');
+            locationScreen.classList.add('hidden');
+            loginScreen.classList.remove('hidden');
+            userNameInput.value = currentUser;
+            userNameInput.select();
+        }
+
         btnLogin.addEventListener('click', login);
         btnSetLocation.addEventListener('click', setLocation);
         btnChangeLocation.addEventListener('click', changeLocation);
+        btnChangeUser.addEventListener('click', changeUser);
         locationInput.addEventListener('keydown', function (event) { if (event.key === 'Enter') setLocation(); });
         userNameInput.addEventListener('keydown', function (event) { if (event.key === 'Enter') login(); });
+
+        function focusBarcodeNoScroll() {
+            if (!currentUser || !currentLocation || mainApp.classList.contains('hidden')) return;
+            if (!settingsModal.classList.contains('hidden')) return;
+            const x = window.scrollX, y = window.scrollY;
+            try {
+                barcodeInput.focus({ preventScroll: true });
+            } catch (_) {
+                barcodeInput.focus();
+                window.scrollTo(x, y);
+            }
+        }
 
         document.addEventListener('click', function (e) {
             if (!settingsModal.classList.contains('hidden')) return;
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return;
-            if (currentUser && currentLocation && !mainApp.classList.contains('hidden')) {
-                barcodeInput.focus();
+            if (e.target.closest && e.target.closest('#dataScrollBox')) return;
+            focusBarcodeNoScroll();
+        });
+
+        // Khi đang cuộn/chọn bảng mà bóp cò súng PDA → tự đưa ký tự quét vào ô input mà không giật trang
+        document.addEventListener('keydown', function (e) {
+            if (!currentUser || !currentLocation || mainApp.classList.contains('hidden')) return;
+            if (!settingsModal.classList.contains('hidden')) return;
+            const active = document.activeElement;
+            if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.key && e.key.length === 1 && e.key !== ' ') {
+                e.preventDefault();
+                focusBarcodeNoScroll();
+                barcodeInput.value += e.key;
+                const end = barcodeInput.value.length;
+                try { barcodeInput.setSelectionRange(end, end); } catch (_) {}
             }
         });
 
@@ -893,7 +1121,9 @@
                 await openDatabase();
                 await loadData();
                 renderTable();
-                userNameInput.focus();
+                if (!restoreSession()) {
+                    userNameInput.focus();
+                }
             } catch (error) {
                 console.error('Không thể khởi tạo IndexedDB:', error);
                 alert('Trình duyệt không mở được IndexedDB!');

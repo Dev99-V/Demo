@@ -146,6 +146,7 @@
         <div class="top-actions">
             <span class="badge" id="netBadge"><span class="dot dot-off" id="netDot"></span><span id="netText">KIỂM TRA...</span></span>
             <span class="meta" id="metaInfo">—</span>
+            <a class="btn btn-ghost" href="index.html" style="text-decoration:none;color:#22d3ee;border-color:rgba(6,182,212,.45);background:rgba(6,182,212,.16)">📱 QUÉT PDA</a>
             <button class="btn btn-indigo" id="btnRefresh">🔄 LÀM MỚI</button>
             <button class="btn btn-green" id="btnExportXls">📥 XUẤT EXCEL</button>
             <button class="btn btn-slate" id="btnExportCsv">📄 CSV</button>
@@ -255,12 +256,12 @@
 // CẤU HÌNH (DÙNG CHUNG localStorage KEY VỚI APP PDA → đổi 1 nơi áp dụng cả 2)
 // =========================================================================
 const DEFAULT_SUPABASE_CONFIG = {
-    url: 'https://iipioojuoucyhipvyscq.supabase.co',
-    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlpcGlvb2p1b3VjeWhpcHZ5c2NxIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MzMxMzc4NiwiZXhwIjoyMTA4ODg5Nzg2fQ.3pMRmZ_n_LerAwJQJ4XvYs2BWrUHDz4ITcd0YqXXMzs',
+    url: 'https://pobabdgyukyufzzxbvsn.supabase.co',
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBvYmFiZGd5dWt5dWZ6enhidnNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0OTc0ODAsImV4cCI6MjEwNDA3MzQ4MH0.DLXfEt3VueW6RAOKj91oyWjzKttI1Efc2drPdPpavfY',
     tableName: 'pda_scans'
 };
-const CONFIG_STORAGE_KEY = 'pda_supabase_config_v1';   // giống index.html
-const CACHE_KEY = 'pda_center_cache_v1';
+const CONFIG_STORAGE_KEY = 'pda_supabase_config_v2';   // giống index.html
+const CACHE_KEY = 'pda_center_cache_v2';
 const FETCH_CHUNK = 1000;   // Supabase/PostgREST mặc định giới hạn 1000 dòng/request
 const CACHE_MAX = 5000;     // số dòng tối đa lưu cache offline
 
@@ -285,22 +286,35 @@ const btnRefresh = $('btnRefresh'), btnExportXls = $('btnExportXls'), btnExportC
 // =========================================================================
 // CONFIG HELPERS
 // =========================================================================
+function normalizeSupabaseUrl(u) {
+    return String(u || '')
+        .trim()
+        .replace(/\/+$/, '')
+        .replace(/\/rest\/v1$/i, '');
+}
 function getConfig() {
     try {
+        localStorage.removeItem('pda_supabase_config_v1');
+        localStorage.removeItem('pda_center_cache_v1');
         const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
         if (raw) {
             const p = JSON.parse(raw);
-            return {
-                url: (p.url || DEFAULT_SUPABASE_CONFIG.url).trim().replace(/\/+$/, ''),
-                anonKey: (p.anonKey || DEFAULT_SUPABASE_CONFIG.anonKey).trim(),
-                tableName: (p.tableName || DEFAULT_SUPABASE_CONFIG.tableName).trim() || 'pda_scans'
-            };
+            if (p && p.url && String(p.url).indexOf('iipioojuoucyhipvyscq') !== -1) {
+                localStorage.removeItem(CONFIG_STORAGE_KEY);
+                localStorage.removeItem(CACHE_KEY);
+            } else if (p) {
+                return {
+                    url: normalizeSupabaseUrl(p.url || DEFAULT_SUPABASE_CONFIG.url) || DEFAULT_SUPABASE_CONFIG.url,
+                    anonKey: (p.anonKey || DEFAULT_SUPABASE_CONFIG.anonKey).trim(),
+                    tableName: (p.tableName || DEFAULT_SUPABASE_CONFIG.tableName).trim() || 'pda_scans'
+                };
+            }
         }
     } catch (e) { console.warn('config read err', e); }
-    return { url: DEFAULT_SUPABASE_CONFIG.url, anonKey: DEFAULT_SUPABASE_CONFIG.anonKey, tableName: DEFAULT_SUPABASE_CONFIG.tableName };
+    return { url: normalizeSupabaseUrl(DEFAULT_SUPABASE_CONFIG.url), anonKey: DEFAULT_SUPABASE_CONFIG.anonKey, tableName: DEFAULT_SUPABASE_CONFIG.tableName };
 }
 function saveConfig(url, key, table) {
-    const cfg = { url: url.trim().replace(/\/+$/, ''), anonKey: key.trim(), tableName: table.trim() || 'pda_scans' };
+    const cfg = { url: normalizeSupabaseUrl(url) || DEFAULT_SUPABASE_CONFIG.url, anonKey: key.trim(), tableName: table.trim() || 'pda_scans' };
     localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(cfg));
     return cfg;
 }
@@ -334,15 +348,31 @@ function fmtTime(iso) {
         const d = new Date(iso);
         if (isNaN(d)) return String(iso);
         const p = function (n) { return String(n).padStart(2, '0'); };
-        return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+        return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
     } catch (e) { return String(iso); }
 }
-// Trả về ngày 'yyyy-mm-dd' của 1 dòng (ưu tiên created_at, fallback scanned_at dd/mm/yyyy)
+// Trả về ngày 'yyyy-mm-dd' của 1 dòng (ưu tiên ngày quét thực tế trên PDA scanned_at dd/mm/yyyy, fallback created_at theo giờ local)
 function rowDate(r) {
-    if (r.created_at) return String(r.created_at).slice(0, 10);
-    const m = String(r.scanned_at || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    const s = String(r.scanned_at || '').trim();
+    const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
     if (m) return m[3] + '-' + m[2] + '-' + m[1];
+    const iso = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (iso) return iso[1];
+    if (r.created_at) {
+        const d = new Date(r.created_at);
+        if (!isNaN(d)) {
+            const p = function (n) { return String(n).padStart(2, '0'); };
+            return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+        }
+        return String(r.created_at).slice(0, 10);
+    }
     return '';
+}
+function toSortableScanTime(v) {
+    const s = String(v == null ? '' : v).trim();
+    const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(.*))?$/);
+    if (m) return m[3] + '-' + m[2] + '-' + m[1] + ' ' + (m[4] || '00:00:00');
+    return s;
 }
 
 // =========================================================================
@@ -365,8 +395,9 @@ async function fetchAllRows(cfg, onProgress) {
                 const j = await res.json();
                 detail = j.message || j.error || JSON.stringify(j);
                 if (j.code === 'PGRST205') {
-                    throw new Error('BẢNG "' + cfg.tableName + '" KHÔNG TỒN TẠI. Hãy chạy SQL: create table public.' + cfg.tableName +
-                        ' (id bigint generated always as identity primary key, tag_id text, location text, user_name text, scanned_at text, created_at timestamptz default now());');
+                    throw new Error('BẢNG "' + cfg.tableName + '" CHƯA TỒN TẠI trên Supabase mới. Hãy chạy file supabase_pda_scans.sql trong Supabase SQL Editor (create table if not exists public.' + cfg.tableName +
+                        ' (id bigint generated by default as identity primary key, tag_id text not null, location text not null default \'\', user_name text not null default \'\', scanned_at text not null default \'\', created_at timestamptz not null default now()); alter table public.' + cfg.tableName +
+                        ' enable row level security; create policy "pda_scans_anon_access" on public.' + cfg.tableName + ' for all to anon, authenticated using (true) with check (true); notify pgrst, \'reload schema\';)');
                 }
             } catch (e) {
                 if (e.message && e.message.indexOf('BẢNG') === 0) throw e;
@@ -498,13 +529,27 @@ function applyFilters() {
 function sortRows() {
     const k = sortKey, dir = sortDir === 'asc' ? 1 : -1;
     filtered.sort(function (a, b) {
-        let va = a[k], vb = b[k];
-        if (k === 'id') { va = Number(va) || 0; vb = Number(vb) || 0; return (va - vb) * dir; }
-        va = (va == null ? '' : String(va)).toLowerCase();
-        vb = (vb == null ? '' : String(vb)).toLowerCase();
+        if (k === 'id') {
+            return ((Number(a.id) || 0) - (Number(b.id) || 0)) * dir;
+        }
+        if (k === 'created_at') {
+            const ta = a.created_at ? (Date.parse(a.created_at) || 0) : 0;
+            const tb = b.created_at ? (Date.parse(b.created_at) || 0) : 0;
+            if (ta !== tb) return (ta - tb) * dir;
+            return ((Number(a.id) || 0) - (Number(b.id) || 0)) * dir;
+        }
+        if (k === 'scanned_at') {
+            const sa = toSortableScanTime(a.scanned_at);
+            const sb = toSortableScanTime(b.scanned_at);
+            if (sa < sb) return -1 * dir;
+            if (sa > sb) return 1 * dir;
+            return ((Number(a.id) || 0) - (Number(b.id) || 0)) * dir;
+        }
+        const va = (a[k] == null ? '' : String(a[k])).toLowerCase();
+        const vb = (b[k] == null ? '' : String(b[k])).toLowerCase();
         if (va < vb) return -1 * dir;
         if (va > vb) return 1 * dir;
-        return 0;
+        return ((Number(a.id) || 0) - (Number(b.id) || 0)) * dir;
     });
 }
 
@@ -593,7 +638,11 @@ tbody.addEventListener('click', async function (e) {
             method: 'DELETE',
             headers: { 'apikey': cfg.anonKey, 'Authorization': 'Bearer ' + cfg.anonKey }
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+            let detail = 'HTTP ' + res.status;
+            try { const j = await res.json(); detail = j.message || j.error || detail; } catch (_) {}
+            throw new Error(detail);
+        }
         allRows = allRows.filter(function (r) { return String(r.id) !== String(id); });
         saveCache(allRows);
         applyFilters();
@@ -753,10 +802,15 @@ $('btnSettings').addEventListener('click', openSettings);
 $('btnCloseSettings').addEventListener('click', closeSettings);
 $('btnCloseCfg2').addEventListener('click', closeSettings);
 $('btnSaveCfg').addEventListener('click', function () {
+    const prev = getConfig();
     const cfg = saveConfig($('cfgUrl').value, $('cfgKey').value, $('cfgTable').value);
+    if (prev.url !== cfg.url || prev.tableName !== cfg.tableName) {
+        try { localStorage.removeItem(CACHE_KEY); } catch (_) {}
+    }
     closeSettings();
-    setStatus('Đã lưu cấu hình (bảng: ' + cfg.tableName + '). Bấm 🔄 LÀM MỚI để tải.', 'success');
+    setStatus('Đã lưu cấu hình (bảng: ' + cfg.tableName + '). Đang tải lại dữ liệu...', 'success');
     renderMeta();
+    if (navigator.onLine) refresh();
 });
 
 // =========================================================================
